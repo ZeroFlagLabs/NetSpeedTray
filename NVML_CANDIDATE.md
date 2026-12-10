@@ -1,6 +1,6 @@
 # NetSpeedTray 2.1.7.6 - targeted GPU monitoring fix
 
-Status: local, unreleased candidate. Live installation and original fork branch remain unchanged.
+Status: personal maintenance release approved for publication on 10 December 2026.
 
 Baseline: 68422e676b4d144631536958075c6fb5d4c391d3 (custom 2.1.7.5).
 Upstream PDH fix: cfb90c08ea6516d57fe1403d0d5ed8270fd3da53, cherry-picked as 10df624.
@@ -21,4 +21,4 @@ Upstream PDH fix: cfb90c08ea6516d57fe1403d0d5ed8270fd3da53, cherry-picked as 10d
 - Twelve live background-worker samples from RTX 5090; all 11 stable sample brackets agreed exactly with NVIDIA-SMI. Observed range 9-27%, median GPU poll 1.917 ms with legacy slow sensor query disabled. No sustained gaming/CUDA stress test or packaged GUI acceptance yet.
 - Raw local QA logs are retained in nvml-qa (not intended for publication).
 
-Do not release until the packaged candidate has been tried on the desktop and checked under GPU load. No GitHub push or install was authorised for this development step.
+Packaged visual acceptance and sustained GPU workload testing remain outstanding. Publication was explicitly approved on the basis of the recorded tests; no live installation was requested.

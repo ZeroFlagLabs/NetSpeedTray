@@ -1,6 +1,6 @@
 ﻿# NetSpeedTray - ZeroFlagLabs Fork Notes
 
-Last updated: 6 October 2026
+Last updated: 10 December 2026
 
 ## Purpose
 
@@ -15,23 +15,37 @@ The personal build is maintained on:
 
 ## Current Personal Release
 
-Version: `2.1.7.5`
+Version: `2.1.7.6`
 
-Tag: `v2.1.7.5`
+Tag: `v2.1.7.6`
 
-Release source commit:
+Tested application source commit:
 
-`15b821cfc4456e507c1c5eaaeb1348140bff901f`
+`726ec73321f732b48b8a030a3f135751c2785231`
 
 The release contains:
 
-- `NetSpeedTray-2.1.7.5-x64-Setup.exe`
-- `NetSpeedTray-Portable-2.1.7.5.zip`
+- `NetSpeedTray-2.1.7.6-x64-Setup.exe`
+- `NetSpeedTray-Portable-2.1.7.6.zip`
 - `checksums.txt`
 
 The installer is locally built and unsigned.
 
 ## Changes Included
+
+### NVIDIA GPU utilisation (2.1.7.6)
+
+The personal build prefers direct NVIDIA NVML GPU busy-time utilisation,
+the same metric exposed by NVIDIA-SMI. A valid 0% is retained; if the driver
+or reading is unavailable, corrected PDH aggregation is used instead.
+The PDH fix backports upstream #338 / #328, summing processes per engine
+and taking the busiest engine without adding different engines or adapters.
+
+NVML selects the first NVIDIA device, consistent with existing NVIDIA-SMI
+sensor selection. VRAM, temperature, power and per-process GPU statistics
+retain their previous sources. No layout, hover-card, settings or database
+changes are included. See [GPU monitoring verification](NVML_CANDIDATE.md).
+
 
 ### RAM / VRAM label alignment
 
@@ -178,7 +192,7 @@ The `zeroflaglabs-modified` branch contains personal-build-only changes.
 
 Current personal version:
 
-`2.1.7.5`
+`2.1.7.6`
 
 Update checks are redirected from:
 
@@ -196,19 +210,21 @@ installation in place while preserving existing settings.
 
 ## Updating This Fork in Future
 
-When upstream releases a new version:
+Retain the known-good personal build as the baseline. Prefer narrowly scoped
+upstream bug fixes and performance improvements to wholesale upgrades.
 
-1. Fetch the latest upstream repository.
-2. Review upstream changes before merging or rebasing.
-3. Check whether any local fixes or features have already been merged upstream.
-4. Bring the remaining personal changes onto the new upstream version.
-5. Keep personal build identity changes only on `zeroflaglabs-modified`.
-6. Bump the personal version, for example upstream `2.1.8` -> personal `2.1.8.1`.
-7. Run the complete test suite.
-8. Build the installer and portable ZIP.
-9. Verify SHA-256 checksums independently.
-10. Install and test the packaged build.
-11. Tag the tested commit and create a GitHub Release.
+1. Fetch upstream and review the relevant changes.
+2. Create an isolated worktree or branch from the current personal build.
+3. Backport only the selected fixes, preserving existing visual and settings behaviour.
+4. Verify the changed code and run the full unit suite.
+5. Bump the personal version, build the installer and portable ZIP, and verify SHA-256 checksums independently.
+6. Prefer packaged desktop and workload acceptance before release; explicitly record any outstanding checks.
+7. Keep the previous release and configuration/history rollback available.
+8. Fast-forward the personal branch, tag the verified source and publish the release assets.
+9. Keep upstream PRs independent of personal version and update-identity changes.
+
+A wholesale upstream upgrade is a separate project requiring visual and behavioural
+regression testing before replacing the personal baseline.
 
 ## Building
 
