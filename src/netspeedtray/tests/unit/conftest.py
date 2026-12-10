@@ -19,3 +19,14 @@ def q_app():
     so this coexists with them (both return the same singleton).
     """
     return QApplication.instance() or QApplication([])
+
+
+@pytest.fixture(autouse=True)
+def isolate_nvml_driver(monkeypatch):
+    """Unit tests must never sample the host's real NVIDIA GPU."""
+    from netspeedtray.core import nvml_utilization
+
+    def unavailable():
+        raise OSError("NVML isolated for unit tests")
+
+    monkeypatch.setattr(nvml_utilization, "_load_nvml", unavailable)

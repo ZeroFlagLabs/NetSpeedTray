@@ -4,7 +4,7 @@ Background Hardware Monitor Thread for NetSpeedTray.
 This module provides a dedicated QThread for polling system statistics:
 - Network I/O (via psutil)
 - CPU Utilization (via psutil)
-- GPU Utilization (via Windows PDH)
+- GPU Utilization (via NVIDIA NVML, with Windows PDH fallback)
 
 Offloading this I/O from the main UI thread ensures consistent 60+ FPS widget movement
 and prevents micro-stutters during system stack latency.
@@ -52,6 +52,7 @@ import shutil
 from functools import lru_cache
 
 from netspeedtray import constants
+from netspeedtray.core.nvml_utilization import NvmlUtilization
 from netspeedtray.utils.rdp_utils import is_rdp_session
 from netspeedtray.utils.network_utils import get_connected_network_identity
 
@@ -112,7 +113,7 @@ class GpuPollResult(NamedTuple):
     vram_total: Optional[float] = None
     temp: Optional[float] = None
     power: Optional[float] = None
-    present: bool = False   # True only when GPU Engine util counters were actually found
+    present: bool = False   # True only when actual PDH or NVML GPU evidence was found
 
 
 class StatsMonitorThread(QThread):
@@ -165,6 +166,8 @@ class StatsMonitorThread(QThread):
         self._lhm_notice_emitted: bool = False  # One-time notification flag
         self._lhm_check_polls: int = 0  # Count polls before emitting notice
         self._last_identity_poll: float = 0.0  # monotonic ts of the last network-identity sub-poll (0 = poll immediately)
+        self._nvml_utilization = NvmlUtilization()
+        self._gpu_util_source: Optional[str] = None
         self._nvidia_smi_path: Optional[str] = self._get_cached_path("nvidia-smi")
         # nvidia-smi is a synchronous subprocess (up to NVIDIA_SMI_TIMEOUT_SEC). Temps/power
         # change slowly, so poll it on a slow sub-cadence and cache between calls - keeps the
@@ -305,12 +308,21 @@ class StatsMonitorThread(QThread):
     def _poll_gpu_hybrid(self, include_temp: bool = True, include_power: bool = False) -> GpuPollResult:
         """
         Collects GPU stats using a hybrid approach:
-        - Utilization & VRAM via Universal PDH (all vendors)
+        - NVIDIA GPU utilization via NVML, otherwise corrected universal PDH
+        - VRAM via existing universal PDH (all vendors)
         - Temperature via LHM/OHM WMI if available (all vendors), else nvidia-smi (NVIDIA only)
         - Power via LHM/OHM WMI (all vendors) → nvidia-smi (NVIDIA) → PDH RAPL PP1 (Intel iGPU)
         Returns: GpuPollResult named tuple
         """
+        nvml_util = self._nvml_utilization.read()
+        source = "NVIDIA NVML" if nvml_util is not None else "Windows PDH"
+        if source != self._gpu_util_source:
+            self.logger.info("GPU utilization source: %s", source)
+            self._gpu_util_source = source
         if not self._gpu_query and not self._init_gpu_query():
+            if nvml_util is not None:
+                self._gpu_engine_seen = True
+                return GpuPollResult(util=nvml_util, present=True)
             return GpuPollResult()
 
         util_pct = 0.0
@@ -479,6 +491,11 @@ class StatsMonitorThread(QThread):
                         power_w = val / 1000.0  # mW to W
             except: pass
 
+        # NVIDIA busy time is authoritative, including a valid idle 0%.
+        # Keep all existing PDH VRAM and temperature/power paths unchanged.
+        if nvml_util is not None:
+            util_pct = nvml_util
+            self._gpu_engine_seen = True
         # Clamp utilization to [0, 100] - a per-engine sum can momentarily read >100%.
         util_pct = max(constants.gpu.UTIL_MIN_PERCENT, min(constants.gpu.UTIL_MAX_PERCENT, util_pct))
         return GpuPollResult(util_pct, vram_used, vram_total, temp_c, power_w,
@@ -980,6 +997,7 @@ class StatsMonitorThread(QThread):
                 # update_config from the GUI thread) - never close a PDH handle out from under this loop.
                 if self._hw_queries_dirty:
                     self._hw_queries_dirty = False
+                    self._nvml_utilization.close()
                     self._cleanup_gpu_query()
                     self._cleanup_thermal_query()
                     self._cleanup_power_query()
@@ -1102,6 +1120,7 @@ class StatsMonitorThread(QThread):
                 time.sleep(sleep_slice)
                 sleep_remaining -= sleep_slice
 
+        self._nvml_utilization.close()
         self._cleanup_gpu_query()
         self._cleanup_thermal_query()
         self._cleanup_power_query()
